@@ -1,0 +1,14 @@
+flask==3.0.3
+flask-sqlalchemy==3.1.1
+flask-login==0.6.3
+flask-wtf==1.2.1
+flask-bcrypt==1.0.1
+flask-apscheduler==1.13.1
+flask-mail==0.10.0
+wtforms==3.1.2
+requests==2.32.3
+python-dotenv==1.0.1
+pillow==10.4.0
+pytest==8.3.3
+pytest-cov==5.0.0
+email-validator==2.1.1

@@ -1,0 +1,12 @@
+services:
+  web:
+    build: .
+    ports:
+      - "5001:5001"
+    volumes:
+      - ./data:/app/data
+      - ./app/static/avatars:/app/app/static/avatars
+    environment:
+      - DATABASE_URL=sqlite:////app/data/deploypulse.db
+      - SECRET_KEY=change-me-in-production
+    restart: unless-stopped

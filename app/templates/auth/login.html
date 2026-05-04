@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in — DeployPulse</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#08080e;--card:#141420;--raised:#1a1a28;--border2:#2a2a3e;--text:#e4e4f0;--muted:#6b6b8a;--faint:#3a3a58;--green:#00d26a;--red:#ff4757;--blue:#4f8ef7;--font:'Inter',sans-serif;--ease:cubic-bezier(.22,1,.36,1);}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:13.5px;-webkit-font-smoothing:antialiased}
+body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:1rem;position:relative;overflow:hidden}
+body::before{content:'';position:fixed;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(ellipse 60% 40% at 60% 30%,rgba(0,210,106,.04) 0%,transparent 70%);pointer-events:none}
+@keyframes fadeUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes ripple{0%{transform:scale(.5);opacity:.5}100%{transform:scale(2.8);opacity:0}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.wrap{width:100%;max-width:390px;animation:fadeUp .5s var(--ease) both;position:relative;z-index:1}
+.logo-area{text-align:center;margin-bottom:28px}
+.lm{width:46px;height:46px;border-radius:12px;background:var(--green);display:inline-flex;align-items:center;justify-content:center;margin-bottom:14px;animation:float 3s ease-in-out infinite;position:relative}
+.lm svg{width:22px;height:22px;fill:none;stroke:#000;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.lm::after{content:'';position:absolute;inset:-4px;border-radius:16px;border:1.5px solid var(--green);opacity:.5;animation:ripple 2s ease-out infinite}
+.ln{font-size:20px;font-weight:600;margin-bottom:4px}
+.ls{font-size:12.5px;color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--border2);border-radius:16px;padding:26px;backdrop-filter:blur(8px)}
+.lbl{display:block;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin-bottom:5px}
+.inp{background:var(--raised);border:1px solid var(--border2);border-radius:8px;padding:10px 13px;color:var(--text);font-family:var(--font);font-size:13px;width:100%;outline:none;transition:border-color .15s,box-shadow .15s;display:block}
+.inp:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(0,210,106,.1)}
+.inp::placeholder{color:var(--faint)}
+.field{margin-bottom:14px}
+.errmsg{color:var(--red);font-size:11.5px;margin-top:4px}
+.btn{width:100%;padding:11px;border-radius:9px;border:none;background:var(--green);color:#000;font-family:var(--font);font-size:13.5px;font-weight:600;cursor:pointer;transition:all .15s;margin-top:6px;display:flex;align-items:center;justify-content:center;gap:8px}
+.btn:hover{background:#00b85c;transform:translateY(-1px)}
+.btn:active{transform:none;background:#009e50}
+.div{text-align:center;color:var(--faint);font-size:12px;margin:18px 0;position:relative}
+.div::before,.div::after{content:'';position:absolute;top:50%;width:43%;height:1px;background:var(--border2)}
+.div::before{left:0}.div::after{right:0}
+.flash{padding:10px 14px;border-radius:8px;font-size:12.5px;margin-bottom:14px;border:1px solid}
+.flash.error,.flash.danger{background:rgba(255,71,87,.08);color:var(--red);border-color:rgba(255,71,87,.2)}
+.flash.info{background:rgba(79,142,247,.08);color:var(--blue);border-color:rgba(79,142,247,.2)}
+.flash.success{background:rgba(0,210,106,.08);color:var(--green);border-color:rgba(0,210,106,.2)}
+.flash.warning{background:rgba(255,177,66,.08);color:var(--amber,#ffb142);border-color:rgba(255,177,66,.2)}
+.check-row{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted);cursor:pointer;margin-bottom:16px}
+.check-row input{accent-color:var(--green);width:14px;height:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="logo-area">
+    <div class="lm"><svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div>
+    <div class="ln">DeployPulse</div>
+    <div class="ls">Real-time uptime monitoring</div>
+  </div>
+  {% with msgs=get_flashed_messages(with_categories=true) %}
+  {% for c,m in msgs %}<div class="flash {{c}}">{{m}}</div>{% endfor %}
+  {% endwith %}
+  <div class="card">
+    <form method="post" id="lform">
+      {{ form.hidden_tag() }}
+      <div class="field">
+        <label class="lbl">Email address</label>
+        {{ form.email(class_='inp', placeholder='you@company.com', autocomplete='email') }}
+        {% for e in form.email.errors %}<div class="errmsg">{{e}}</div>{% endfor %}
+      </div>
+      <div class="field">
+        <label class="lbl">Password</label>
+        {{ form.password(class_='inp', placeholder='••••••••', autocomplete='current-password') }}
+        {% for e in form.password.errors %}<div class="errmsg">{{e}}</div>{% endfor %}
+      </div>
+      <label class="check-row">{{ form.remember() }} Keep me signed in for 30 days</label>
+      <button type="submit" class="btn" id="sbtn">Sign in <span>→</span></button>
+    </form>
+    <div class="div">new here?</div>
+    <div style="text-align:center;font-size:12.5px;color:var(--muted)">
+      <a href="{{ url_for('auth.register') }}" style="color:var(--green);font-weight:500">Create a free account</a>
+    </div>
+  </div>
+</div>
+<script>
+document.getElementById('lform').onsubmit=function(){
+  const b=document.getElementById('sbtn');
+  b.innerHTML='<span style="width:14px;height:14px;border:2px solid rgba(0,0,0,.3);border-top-color:#000;border-radius:50%;animation:spin .7s linear infinite;display:inline-block"></span>';
+  b.disabled=true;
+};
+</script>
+</body>
+</html>

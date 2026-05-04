@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% block title %}{{ ep.name }} — DeployPulse{% endblock %}
+{% block breadcrumb %}{{ ep.name }}{% endblock %}
+
+{% block content %}
+<div class="page">
+
+<div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px" class="a1">
+  <div style="display:flex;align-items:center;gap:14px">
+    <a href="{{ url_for('dash.index') }}" class="btn btn-sm btn-ghost">← Back</a>
+    <div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:3px">
+        <span style="font-size:17px;font-weight:600">{{ ep.name }}</span>
+        {% if ep.is_up is none %}<span class="badge unknown"><span class="bdot"></span>Unknown</span>
+        {% elif ep.is_up %}<span class="badge up"><span class="bdot"></span>Operational</span>
+        {% else %}<span class="badge down"><span class="bdot"></span>Outage</span>{% endif %}
+        {% if ep.tag %}<span class="tag">{{ ep.tag }}</span>{% endif %}
+      </div>
+      <div class="mono xs faint">{{ ep.url }}</div>
+    </div>
+  </div>
+  <div style="display:flex;gap:8px">
+    <button class="btn btn-sm" onclick="doCheck(this)">▶ Check now</button>
+    <form action="{{ url_for('endpoints.toggle', eid=ep.id) }}" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-sm">{{ 'Pause' if ep.is_active else '▶ Resume' }}</button>
+    </form>
+    <form action="{{ url_for('endpoints.delete', eid=ep.id) }}" method="post" onsubmit="return confirm('Remove this endpoint permanently?')">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-sm btn-danger">Remove</button>
+    </form>
+  </div>
+</div>
+
+<div class="stat-strip a2">
+  <div class="sc {% if ep.uptime_pct>=99 %}g{% elif ep.uptime_pct<95 %}r{% endif %}">
+    <div class="sc-label">Uptime 30d</div>
+    <div class="sc-num">{{ ep.uptime_pct }}%</div>
+    <div class="sc-sub">{{ recent | length }}+ checks</div>
+  </div>
+  <div class="sc b">
+    <div class="sc-label">Avg response 24h</div>
+    <div class="sc-num">{% if ep.avg_ms %}{{ ep.avg_ms }}ms{% else %}—{% endif %}</div>
+    <div class="sc-sub">response time</div>
+  </div>
+  <div class="sc">
+    <div class="sc-label">Interval</div>
+    <div class="sc-num" style="color:var(--muted)">{{ ep.check_interval }}s</div>
+    <div class="sc-sub">check frequency</div>
+  </div>
+  <div class="sc">
+    <div class="sc-label">Last check</div>
+    <div class="sc-num" style="font-size:18px;color:var(--muted)">
+      {% if ep.latest %}{{ ep.latest.checked_at.strftime('%H:%M') }}{% else %}—{% endif %}
+    </div>
+    <div class="sc-sub">UTC</div>
+  </div>
+</div>
+
+<!-- 30-day uptime strip -->
+<div class="card a3" style="margin-bottom:12px">
+  <div class="card-head">
+    <span class="card-title">30-day uptime</span>
+    <span class="mono xs {% if ep.uptime_pct>=99 %}c-green{% elif ep.uptime_pct>=95 %}c-amber{% else %}c-red{% endif %}">{{ ep.uptime_pct }}% overall</span>
+  </div>
+  <div class="card-body">
+    <div class="up-track" id="up-track">
+      {% for d in history %}
+      <div class="up-seg {% if d.uptime is none %}seg-null{% elif d.uptime>=90 %}seg-up{% else %}seg-down{% endif %}"
+           title="{{ d.date }}: {% if d.uptime is not none %}{{ d.uptime }}% · {{ d.total }} checks{% else %}No data{% endif %}"></div>
+      {% endfor %}
+    </div>
+    <div style="display:flex;justify-content:space-between;margin-top:6px" class="mono xs faint">
+      <span>{{ history[0].date if history else '' }}</span><span>Today</span>
+    </div>
+  </div>
+</div>
+
+<div class="grid31 a4" style="margin-bottom:12px">
+  <div class="card">
+    <div class="card-head"><span class="card-title">Response time — 24h</span></div>
+    <div class="card-body"><div class="ch-md"><canvas id="respChart"></canvas></div></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><span class="card-title">HTTP codes — 30d</span></div>
+    <div class="card-body"><div class="ch-md"><canvas id="codesChart"></canvas></div></div>
+  </div>
+</div>
+
+<div class="grid2 a5" style="margin-bottom:12px">
+  <div class="card">
+    <div class="card-head"><span class="card-title">Hourly reliability — 24h</span></div>
+    <div class="card-body"><div class="ch"><canvas id="hourlyChart"></canvas></div></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><span class="card-title">Response distribution</span></div>
+    <div class="card-body"><div class="ch"><canvas id="histChart"></canvas></div></div>
+  </div>
+</div>
+
+{% if alerts %}
+<div class="card a6" style="margin-bottom:12px">
+  <div class="card-head"><span class="card-title">Alert history</span></div>
+  <div>
+  {% for a in alerts %}
+  <div style="display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:1px solid var(--border)">
+    <div style="width:7px;height:7px;border-radius:50%;flex-shrink:0;background:{% if a.kind=='down' %}var(--red){% elif a.kind=='up' %}var(--green){% else %}var(--amber){% endif %}"></div>
+    <span style="font-size:12.5px;font-weight:500;text-transform:capitalize">{{ a.kind }}</span>
+    <span class="muted sm" style="flex:1">{{ a.message }}</span>
+    <span class="mono xs muted">{{ a.sent_at.strftime('%m/%d %H:%M') }}</span>
+    {% if a.emailed %}<span style="font-size:10px;color:var(--blue)">✉</span>{% endif %}
+  </div>
+  {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<div class="card a7">
+  <div class="card-head"><span class="card-title">Recent checks</span></div>
+  <table class="tbl">
+    <thead><tr><th>Time (UTC)</th><th>Status</th><th>HTTP</th><th>Response</th><th>Error</th></tr></thead>
+    <tbody>
+    {% for c in recent %}
+    <tr style="animation:fadeUp .25s {{ loop.index0 * 0.025 }}s var(--ease) both">
+      <td class="mono xs muted">{{ c.checked_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+      <td>{% if c.is_up %}<span class="badge up" style="font-size:10px"><span class="bdot"></span>Up</span>{% else %}<span class="badge down" style="font-size:10px"><span class="bdot"></span>Down</span>{% endif %}</td>
+      <td class="mono sm {% if c.status_code and c.status_code<300 %}c-green{% elif c.status_code and c.status_code<400 %}c-amber{% elif c.status_code %}c-red{% else %}faint{% endif %}">{{ c.status_code or '—' }}</td>
+      <td class="mono sm {% if c.response_ms %}{% if c.response_ms<500 %}c-green{% elif c.response_ms<2000 %}c-amber{% else %}c-red{% endif %}{% else %}faint{% endif %}">{% if c.response_ms %}{{ c.response_ms }}ms{% else %}—{% endif %}</td>
+      <td class="xs faint" style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ c.error or '' }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const series={{ series|tojson }}, hs={{ hourly|tojson }}, sd={{ status_dist|tojson }}, hist={{ history|tojson }};
+
+new Chart(document.getElementById('respChart'),{type:'line',data:{
+  labels:series.map(d=>d.t.split('T')[1]?.substr(0,5)||''),
+  datasets:[{data:series.map(d=>d.ms),borderColor:'#4f8ef7',backgroundColor:'rgba(79,142,247,.05)',borderWidth:1.5,pointRadius:series.length>80?0:2,fill:true,tension:.3,
+    pointBackgroundColor:series.map(d=>d.up?'#4f8ef7':'#ff4757')}]
+},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+  scales:{y:{grid:{color:'#1e1e2e'},ticks:{callback:v=>v+'ms'}},x:{grid:{display:false},ticks:{maxTicksLimit:8}}}}});
+
+const cc={'200':'#00d26a','201':'#00d26a','301':'#4f8ef7','302':'#4f8ef7','400':'#ffb142','401':'#ffb142','403':'#ffb142','404':'#ff4757','500':'#ff4757','503':'#ff4757'};
+new Chart(document.getElementById('codesChart'),{type:'doughnut',data:{
+  labels:sd.map(d=>'HTTP '+d[0]),
+  datasets:[{data:sd.map(d=>d[1]),backgroundColor:sd.map(d=>(cc[String(d[0])]||'#3a3a58')+'bb'),borderColor:sd.map(d=>cc[String(d[0])]||'#3a3a58'),borderWidth:1}]
+},options:{responsive:true,maintainAspectRatio:false,cutout:'65%',plugins:{legend:{position:'bottom',labels:{boxWidth:9,padding:10,font:{size:10}}}}}});
+
+new Chart(document.getElementById('hourlyChart'),{type:'bar',data:{
+  labels:hs.map(d=>d.h+':00'),
+  datasets:[{data:hs.map(d=>d.pct),backgroundColor:hs.map(d=>d.pct===null?'#1a1a28':d.pct>=99?'rgba(0,210,106,.6)':d.pct>=90?'rgba(255,177,66,.6)':'rgba(255,71,87,.6)'),borderRadius:3}]
+},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+  scales:{y:{min:0,max:100,grid:{color:'#1e1e2e'},ticks:{callback:v=>v+'%'}},x:{grid:{display:false},ticks:{maxTicksLimit:8}}}}});
+
+const times=series.map(d=>d.ms).filter(Boolean);
+const bkts=[[0,100,'#00d26a'],[100,250,'#00d26a'],[250,500,'#4f8ef7'],[500,1000,'#ffb142'],[1000,2000,'#ff4757'],[2000,Infinity,'#a020f0']];
+new Chart(document.getElementById('histChart'),{type:'bar',data:{
+  labels:bkts.map(b=>(b[0]+'-'+(b[1]===Infinity?'∞':b[1])+'ms')),
+  datasets:[{data:bkts.map(b=>times.filter(t=>t>=b[0]&&t<b[1]).length),backgroundColor:bkts.map(b=>b[2]+'99'),borderColor:bkts.map(b=>b[2]),borderWidth:1,borderRadius:3}]
+},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+  scales:{y:{grid:{color:'#1e1e2e'}},x:{grid:{display:false}}}}});
+
+async function doCheck(btn){
+  btn.disabled=true;btn.textContent='Checking...';
+  await fetch('/api/endpoint/{{ ep.id }}/check',{method:'POST'});
+  setTimeout(()=>location.reload(),600);
+}
+</script>
+{% endblock %}

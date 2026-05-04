@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+{% block title %}Profile — DeployPulse{% endblock %}
+{% block breadcrumb %}Profile{% endblock %}
+
+{% block content %}
+<div class="page">
+
+<div style="margin-bottom:20px" class="a1">
+  <div style="font-size:17px;font-weight:600;margin-bottom:3px">Account settings</div>
+  <div class="muted sm">Manage your profile, notifications and security</div>
+</div>
+
+<!-- Tab bar -->
+<div style="display:flex;gap:2px;margin-bottom:20px;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:4px;width:fit-content" class="a2">
+  {% for t, label in [('profile','Profile'),('notifications','Notifications'),('security','Security')] %}
+  <a href="?tab={{ t }}" style="padding:7px 16px;border-radius:7px;font-size:13px;font-weight:500;transition:all .15s;
+    {% if tab==t %}background:var(--raised);color:var(--text){% else %}color:var(--muted){% endif %}">
+    {{ label }}
+  </a>
+  {% endfor %}
+</div>
+
+{% if tab == 'profile' %}
+<div class="grid2 a3">
+  <!-- Avatar card -->
+  <div class="card" style="height:fit-content">
+    <div class="card-head"><span class="card-title">Profile photo</span></div>
+    <div class="card-body" style="text-align:center;padding:28px">
+      <div style="width:88px;height:88px;border-radius:50%;background:var(--raised);border:3px solid var(--border2);display:inline-flex;align-items:center;justify-content:center;font-size:32px;font-weight:600;color:var(--green);margin-bottom:16px;overflow:hidden;position:relative">
+        {% if current_user.avatar and current_user.avatar != 'default.png' %}
+        <img src="{{ url_for('static', filename='avatars/'+current_user.avatar) }}" style="width:100%;height:100%;object-fit:cover">
+        {% else %}{{ (current_user.display_name or current_user.username)[0].upper() }}{% endif %}
+      </div>
+      <form action="{{ url_for('profile.index') }}?tab=profile" method="post" enctype="multipart/form-data">
+        {{ pform.hidden_tag() }}
+        <label class="btn btn-sm" style="cursor:pointer;display:inline-flex">
+          {{ pform.avatar() }}
+          Upload photo
+        </label>
+        <input type="submit" class="btn btn-primary btn-sm" value="Save" style="display:none" id="av-submit">
+      </form>
+      <script>document.querySelector('input[type=file]').onchange=function(){document.getElementById('av-submit').style.display='inline-flex';}</script>
+      <div class="xs muted" style="margin-top:10px">JPG, PNG up to 2MB</div>
+      <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border)">
+        <div class="xs muted" style="margin-bottom:4px">Member since</div>
+        <div class="mono sm">{{ current_user.created_at.strftime('%B %Y') }}</div>
+      </div>
+      <div style="margin-top:12px">
+        <div class="xs muted" style="margin-bottom:4px">Endpoints</div>
+        <div class="mono sm c-blue">{{ current_user.endpoint_count }} active</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Profile form -->
+  <div class="card">
+    <div class="card-head"><span class="card-title">Personal info</span></div>
+    <div class="card-body">
+      <form action="{{ url_for('profile.index') }}?tab=profile" method="post" enctype="multipart/form-data" style="display:flex;flex-direction:column;gap:14px">
+        {{ pform.hidden_tag() }}
+        <div>
+          <label class="inp-label">Display name</label>
+          {{ pform.display_name(class_='inp', placeholder=current_user.username) }}
+        </div>
+        <div>
+          <label class="inp-label">Username</label>
+          <input class="inp" value="{{ current_user.username }}" disabled style="opacity:.5;cursor:not-allowed">
+          <div class="xs muted" style="margin-top:4px">Username cannot be changed</div>
+        </div>
+        <div>
+          <label class="inp-label">Email</label>
+          <input class="inp" value="{{ current_user.email }}" disabled style="opacity:.5;cursor:not-allowed">
+        </div>
+        <div>
+          <label class="inp-label">Bio</label>
+          {{ pform.bio(class_='inp', rows='3', placeholder='Tell us about yourself...', style='resize:vertical;min-height:80px') }}
+        </div>
+        <div>
+          <label class="inp-label">Timezone</label>
+          {{ pform.timezone(class_='inp') }}
+        </div>
+        <div style="padding-top:4px">
+          <button type="submit" class="btn btn-primary">Save changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% elif tab == 'notifications' %}
+<div class="grid2 a3">
+  <div class="card">
+    <div class="card-head"><span class="card-title">Email preferences</span></div>
+    <div class="card-body">
+      <form action="{{ url_for('profile.index') }}?tab=notifications" method="post" style="display:flex;flex-direction:column;gap:0">
+        {{ nform.hidden_tag() }}
+        {% for field, desc in [
+          (nform.notif_email_down, 'Send email when an endpoint goes down'),
+          (nform.notif_email_up, 'Send email when an endpoint recovers'),
+          (nform.notif_email_slow, 'Send email on slow response times'),
+          (nform.notif_email_weekly, 'Weekly digest with uptime summary'),
+        ] %}
+        <label style="display:flex;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--border);cursor:pointer">
+          <div>
+            <div style="font-size:13px;font-weight:500">{{ field.label.text }}</div>
+            <div class="xs muted" style="margin-top:2px">{{ desc }}</div>
+          </div>
+          <div style="position:relative;width:40px;height:22px;flex-shrink:0">
+            {{ field(style='position:absolute;opacity:0;width:0;height:0', class_='toggle-input', id=field.id) }}
+            <span class="toggle-track" data-for="{{ field.id }}" style="display:block;width:40px;height:22px;border-radius:11px;background:{% if field.data %}var(--green){% else %}var(--raised){% endif %};cursor:pointer;transition:background .2s;border:1px solid var(--border2);position:relative" onclick="toggleSwitch('{{ field.id }}',this)">
+              <span style="position:absolute;top:2px;left:{% if field.data %}20px{% else %}2px{% endif %};width:16px;height:16px;border-radius:50%;background:{% if field.data %}#000{% else %}var(--muted){% endif %};transition:all .2s"></span>
+            </span>
+          </div>
+        </label>
+        {% endfor %}
+        <div style="padding-top:16px">
+          <button type="submit" class="btn btn-primary">Save preferences</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card" style="height:fit-content">
+    <div class="card-head">
+      <span class="card-title">Notification log</span>
+      <form action="{{ url_for('profile.clear_notifications') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-ghost btn-sm">Clear all</button>
+      </form>
+    </div>
+    {% set notifs = current_user.notifications.order_by('created_at desc').limit(15).all() %}
+    {% if notifs %}
+    <div style="max-height:400px;overflow-y:auto">
+      {% for n in notifs %}
+      <div style="display:flex;align-items:flex-start;gap:10px;padding:12px 18px;border-bottom:1px solid var(--border);{% if not n.read %}background:rgba(79,142,247,.03){% endif %}">
+        <div style="width:7px;height:7px;border-radius:50%;margin-top:4px;flex-shrink:0;background:{% if n.kind=='danger' %}var(--red){% elif n.kind=='success' %}var(--green){% elif n.kind=='warning' %}var(--amber){% else %}var(--blue){% endif %}"></div>
+        <div style="flex:1">
+          <div style="font-size:12.5px;font-weight:{% if not n.read %}500{% else %}400{% endif %}">{{ n.title }}</div>
+          <div class="xs muted" style="margin-top:2px">{{ n.created_at.strftime('%b %d, %H:%M UTC') }}</div>
+        </div>
+        {% if not n.read %}<div style="width:6px;height:6px;border-radius:50%;background:var(--blue);flex-shrink:0;margin-top:4px"></div>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div style="padding:2.5rem;text-align:center;color:var(--muted);font-size:13px">No notifications yet</div>
+    {% endif %}
+  </div>
+</div>
+
+{% elif tab == 'security' %}
+<div class="grid2 a3">
+  <div class="card">
+    <div class="card-head"><span class="card-title">Change password</span></div>
+    <div class="card-body">
+      <form action="{{ url_for('profile.index') }}?tab=security" method="post" style="display:flex;flex-direction:column;gap:14px">
+        {{ pwform.hidden_tag() }}
+        <div>
+          <label class="inp-label">Current password</label>
+          {{ pwform.current(class_='inp', placeholder='••••••••') }}
+          {% for e in pwform.current.errors %}<div style="color:var(--red);font-size:11.5px;margin-top:4px">{{e}}</div>{% endfor %}
+        </div>
+        <div>
+          <label class="inp-label">New password</label>
+          {{ pwform.new_password(class_='inp', placeholder='Min. 8 characters') }}
+          {% for e in pwform.new_password.errors %}<div style="color:var(--red);font-size:11.5px;margin-top:4px">{{e}}</div>{% endfor %}
+        </div>
+        <div>
+          <label class="inp-label">Confirm new password</label>
+          {{ pwform.confirm(class_='inp', placeholder='Same again') }}
+        </div>
+        <div style="padding-top:4px">
+          <button type="submit" class="btn btn-primary">Update password</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card" style="height:fit-content">
+    <div class="card-head"><span class="card-title">Account info</span></div>
+    <div class="card-body" style="display:flex;flex-direction:column;gap:14px">
+      {% for label, val in [
+        ('Username', current_user.username),
+        ('Email', current_user.email),
+        ('Account created', current_user.created_at.strftime('%B %d, %Y')),
+        ('Last seen', current_user.last_seen.strftime('%B %d, %Y at %H:%M UTC')),
+      ] %}
+      <div>
+        <div class="inp-label">{{ label }}</div>
+        <div class="mono sm" style="color:var(--text)">{{ val }}</div>
+      </div>
+      {% endfor %}
+      <div style="padding-top:8px;border-top:1px solid var(--border)">
+        <div class="inp-label" style="color:var(--red);margin-bottom:8px">Danger zone</div>
+        <a href="{{ url_for('auth.logout') }}" class="btn btn-danger btn-sm">Sign out all devices</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleSwitch(id, el){
+  const inp=document.getElementById(id);
+  inp.checked=!inp.checked;
+  el.style.background=inp.checked?'var(--green)':'var(--raised)';
+  el.querySelector('span').style.left=inp.checked?'20px':'2px';
+  el.querySelector('span').style.background=inp.checked?'#000':'var(--muted)';
+}
+</script>
+{% endblock %}
